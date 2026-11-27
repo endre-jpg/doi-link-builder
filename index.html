@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOI Link Builder</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one narrow working column — inputs, then the live link, then its parts explained */
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --fg: #16202e;
+    --muted: #5d6b7e;
+    --line: #d9dee6;
+    --accent: #1f5fd1;
+    --accent-fg: #ffffff;
+    --warn: #b3261e;
+    --ok: #1d7a46;
+    --code-bg: #eef2f8;
+    --tok-fixed: #5d6b7e;
+    --tok-var: #8a3fb8;
+    --tok-input: #1f5fd1;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f141b; --surface: #161d27; --fg: #e4e9f0; --muted: #93a0b2; --line: #2a3442;
+      --accent: #6c9cff; --accent-fg: #0b1220; --warn: #ff8a80; --ok: #6fd49a; --code-bg: #1b2431;
+      --tok-fixed: #93a0b2; --tok-var: #d29bf5; --tok-input: #8db4ff;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f141b; --surface: #161d27; --fg: #e4e9f0; --muted: #93a0b2; --line: #2a3442;
+    --accent: #6c9cff; --accent-fg: #0b1220; --warn: #ff8a80; --ok: #6fd49a; --code-bg: #1b2431;
+    --tok-fixed: #93a0b2; --tok-var: #d29bf5; --tok-input: #8db4ff;
+    color-scheme: dark;
+  }
+
+  html { color-scheme: light; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+  .wrap { max-width: 720px; margin: 0 auto; padding-block: 24px 32px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex; flex-direction: column; gap: 28px; }
+
+  header h1 { font-family: var(--font-display); font-weight: 600; font-size: 28px; margin: 0 0 6px; text-wrap: balance; }
+  header p { margin: 0; color: var(--muted); max-width: 62ch; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-weight: 600; font-size: 14px; }
+  .field .hint { font-size: 13px; color: var(--muted); }
+  .field input { font: inherit; font-family: var(--font-mono); font-size: 14px; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: var(--bg); color: var(--fg); min-width: 0; }
+  .field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .req { color: var(--warn); }
+
+  .out-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .out-head h2 { font-family: var(--font-display); font-size: 18px; font-weight: 600; margin: 0; }
+  .link { font-family: var(--font-mono); font-size: 13.5px; line-height: 1.6; background: var(--code-bg); border-radius: 6px;
+    padding: 14px; word-break: break-all; min-height: 3.2em; user-select: all; }
+  .link .fixed { color: var(--tok-fixed); }
+  .link .var { color: var(--tok-var); }
+  .link .input { color: var(--tok-input); font-weight: 500; }
+  .warnmsg { color: var(--warn); font-family: var(--font-body); font-weight: 600; }
+
+  .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; font-size: 14px; padding: 9px 18px; border-radius: 6px; border: 0;
+    background: var(--accent); color: var(--accent-fg); cursor: pointer; }
+  button:hover { filter: brightness(1.08); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+  .status { font-size: 14px; color: var(--ok); }
+
+  .parts h2 { font-family: var(--font-display); font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+  .parts dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; font-size: 14px; }
+  .parts dt { font-family: var(--font-mono); font-size: 13px; color: var(--tok-var); }
+  .parts dd { margin: 0; color: var(--muted); min-width: 0; }
+  @media (max-width: 480px) { .parts dl { grid-template-columns: 1fr; gap: 2px; } .parts dd { margin-bottom: 8px; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>DOI Link Builder</h1>
+    <p>Builds the double opt-in confirmation link for an Action Network email. Fill in the group, and optionally a page to send people to after they confirm.</p>
+  </header>
+
+  <form class="panel" id="doi-form" novalidate>
+    <div class="field">
+      <label for="group">Group <span class="req">*</span></label>
+      <input id="group" type="text" value="example-group" autocomplete="off" spellcheck="false">
+      <span class="hint">The Action Network group slug. "example-group" is a sample value — replace it.</span>
+    </div>
+    <div class="field">
+      <label for="redirect">Redirect URL</label>
+      <input id="redirect" type="url" placeholder="https://actionnetwork.org/groups/example-group" autocomplete="off" spellcheck="false">
+      <span class="hint">Optional. Leave empty to send people to the group's Action Network page.</span>
+    </div>
+  </form>
+
+  <section class="panel" aria-live="polite">
+    <div class="out-head">
+      <h2>DOI link</h2>
+    </div>
+    <div class="link" id="link"></div>
+    <div class="actions">
+      <button type="button" id="copy">Copy link</button>
+      <span class="status" id="status"></span>
+    </div>
+  </section>
+
+  <section class="parts">
+    <h2>What's in the link</h2>
+    <dl>
+      <dt>group</dt><dd>The group you entered.</dd>
+      <dt>email</dt><dd><code>{{Email|url_encode}}</code> — Action Network fills in each recipient's email when the message is sent.</dd>
+      <dt>url_redirect</dt><dd>Where people land after confirming, URL-encoded.</dd>
+      <dt>tag</dt><dd><code>{{custom_tag|url_encode }}</code> — filled in by Action Network from the custom field.</dd>
+      <dt>doi</dt><dd>Always <code>1</code>.</dd>
+    </dl>
+  </section>
+</div>
+
+<script>
+(function () {
+  var g = document.getElementById('group'),
+      r = document.getElementById('redirect'),
+      link = document.getElementById('link'),
+      btn = document.getElementById('copy'),
+      status = document.getElementById('status');
+  var current = '';
+
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function span(cls, s) { return '<span class="' + cls + '">' + esc(s) + '</span>'; }
+
+  function build() {
+    var group = g.value.trim(), redirect = r.value.trim();
+    status.textContent = '';
+    r.placeholder = 'https://actionnetwork.org/groups/' + (group || '<group>');
+    if (!group) {
+      current = '';
+      link.innerHTML = '<span class="warnmsg">⚠️ Missing: Group</span>';
+      btn.disabled = true;
+      return;
+    }
+    var target = encodeURIComponent(redirect || ('https://actionnetwork.org/groups/' + group));
+    var pieces = [
+      ['fixed', 'https://doi.digitaldifference.eu/confirm/?group='], ['input', group],
+      ['fixed', '&email='], ['var', '{{Email|url_encode}}'],
+      ['fixed', '&url_redirect='], ['input', target],
+      ['fixed', '&tag='], ['var', '{{custom_tag|url_encode }}'],
+      ['fixed', '&doi=1']
+    ];
+    current = pieces.map(function (p) { return p[1]; }).join('');
+    link.innerHTML = pieces.map(function (p) { return span(p[0], p[1]); }).join('');
+    btn.disabled = false;
+  }
+
+  function selectLink() {
+    var range = document.createRange(); range.selectNodeContents(link);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  }
+
+  btn.addEventListener('click', function () {
+    if (!current) return;
+    try {
+      navigator.clipboard.writeText(current).then(function () {
+        status.textContent = 'Copied';
+      }, function () {
+        selectLink(); status.textContent = 'Link selected — press Ctrl/Cmd+C to copy';
+      });
+    } catch (e) {
+      selectLink(); status.textContent = 'Link selected — press Ctrl/Cmd+C to copy';
+    }
+  });
+
+  document.getElementById('doi-form').addEventListener('submit', function (e) { e.preventDefault(); });
+  g.addEventListener('input', build);
+  r.addEventListener('input', build);
+  build();
+})();
+</script>
+</body>
+</html>
